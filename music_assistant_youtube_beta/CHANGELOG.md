@@ -1,3 +1,38 @@
+## 2.11.0b14
+- Upstream Music Assistant server (beta) update to 2.11.0b14
+
+### Upstream Release Notes
+## 📦 Beta Release
+
+_Changes since [2.11.0b13](https://github.com/music-assistant/server/releases/tag/2.11.0b13)_
+
+### 🚀 Features and enhancements
+
+- Keep a small playlist's share in a mixed queue once its songs were played this week (by @marcelveldt in #8378)
+
+### 🐛 Bugfixes
+
+- Keep the position and playing state steady while an announcement plays (by @acuntex in #8142)
+- Fix Home Assistant sign-in when the External URL is not reachable from the add-on (by @marcelveldt in #8379)
+
+### 🧰 Maintenance and dependency bumps
+
+<details>
+<summary>4 changes</summary>
+
+- Stop two queue transfer tests from failing on a slow CI runner now and then (by @marcelveldt in #8374)
+- Let a universal group go of a Sonos speaker that another app took over (by @marcelveldt in #8375)
+- Use cached recommendations when refilling an Endless Mix (by @marcelveldt in #8376)
+- Keep the end of a Spotify track with its own track on gapless albums (by @marcelveldt in #8381)
+
+</details>
+
+## :bow: Thanks to our contributors
+
+Special thanks to the following contributors who helped with this release:
+
+@acuntex, @marcelveldt
+
 ## 2.11.0b12
 - Upstream Music Assistant server (beta) update to 2.11.0b12
 

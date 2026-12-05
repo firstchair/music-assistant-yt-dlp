@@ -6,7 +6,7 @@ requires-python = ">=3.12"
 dependencies = []
 
 [dependency-groups]
-test = ["pytest", "music-assistant-models"]
+test = ["pytest", "music-assistant-models", "aiohttp"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

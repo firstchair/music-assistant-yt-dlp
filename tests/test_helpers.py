@@ -12,6 +12,7 @@ from youtube_provider.helpers import (
     MAX_AVAILABILITY_WAIT,
     extract_channel_playlists,
     extract_channel_videos,
+    extract_stream_or_live,
     search_yt,
     seconds_until_available,
 )
@@ -108,3 +109,17 @@ def test_seconds_until_available_is_capped() -> None:
 def test_seconds_until_available_ignores_bad_values() -> None:
     """Een waarde die geen getal is, wordt genegeerd."""
     assert seconds_until_available({"available_at": "soon"}) == 0.0
+
+
+def test_extract_stream_prefers_given_format_id() -> None:
+    """Voor een nieuwe URL midden in een stream: hetzelfde formaat, niet het favoriete."""
+    formats = [
+        {"format_id": "251", "url": "https://example.com/251"},
+        {"format_id": "140", "url": "https://example.com/140"},
+    ]
+    yt_dlp = fake_yt_dlp({"formats": formats})
+
+    assert extract_stream_or_live(yt_dlp, {}, "dQw4w9WgXcQ")["format_id"] == "251"
+    chosen = extract_stream_or_live(yt_dlp, {}, "dQw4w9WgXcQ", format_id="140")
+    assert chosen["format_id"] == "140"
+    assert chosen["is_live"] is False

@@ -1,3 +1,44 @@
+## 2.11.0rc7
+- Upstream Music Assistant server (beta) update to 2.11.0rc7
+
+### Upstream Release Notes
+## 📦 RC Release
+
+_Changes since [2.11.0rc6](https://github.com/music-assistant/server/releases/tag/2.11.0rc6)_
+
+### 🐛 Bugfixes
+
+- Link album tracks added after the album was matched on MusicBrainz (by @OzGav in #8768)
+- Keep live radio now-playing info up to date on Sonos S1 (by @MarvinSchenkel in #8878)
+- Alexa: ask the skill to start in French instead of only naming it (by @arno0392 in #8881)
+- Update Yandex Music provider to v3.8.31: UGC similar artists and ID3v2 seek fixes (by @trudenboy in #8897)
+
+### 🎨 Frontend Changes
+
+- Keep menus above the player bar (by @marcelveldt in [#3618](https://github.com/music-assistant/frontend/pull/3618))
+- Show the sources of playlist tracks as an optional column (by @marcelveldt in [#3619](https://github.com/music-assistant/frontend/pull/3619))
+
+### 🧰 Maintenance and dependency bumps
+
+<details>
+<summary>7 changes</summary>
+
+- Keep an AirPlay group playing when a stereo pair in it loses a speaker (by @marcelveldt in #8816)
+- Show Sonos home theater options only on soundbars and the Amp (by @marcelveldt in #8892)
+- Bring an AirPlay stereo pair back into its group after a short dropout (by @marcelveldt in #8898)
+- Faster seek and skip on AirPlay speakers in a Sendspin group (by @marcelveldt in #8906)
+- Update airplay-cli to v0.5.25 (by @musicassistant-bot[bot] in #8914)
+- Hide the Spotify recently played rows on the home screen by default (by @marcelveldt in #8915)
+- Update the Hue Entertainment library to 0.6.2 (by @marcelveldt in #8916)
+
+</details>
+
+## :bow: Thanks to our contributors
+
+Special thanks to the following contributors who helped with this release:
+
+@MarvinSchenkel, @OzGav, @arno0392, @marcelveldt, @trudenboy
+
 ## 2.11.0rc6
 - Upstream Music Assistant server (beta) update to 2.11.0rc6
 

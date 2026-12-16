@@ -1,3 +1,12 @@
+## 2.11.0rc13
+- Upstream Music Assistant server (beta) update to 2.11.0rc13
+
+### Upstream Release Notes
+## 📦 RC Release
+
+_Changes since [2.11.0rc12](https://github.com/music-assistant/server/releases/tag/2.11.0rc12)_
+
+
 ## 2.11.0rc10
 - Upstream Music Assistant server (beta) update to 2.11.0rc10
 

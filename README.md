@@ -65,11 +65,14 @@ firstchair/music-assistant-yt-dlp/
 │   └── logo.png
 ├── music_assistant_youtube_beta/       # BETA add-on
 │   └── (same structure, different versions)
+├── tests/                              # unit tests (pytest)
+├── pyproject.toml                      # test settings and test dependencies
 ├── repository.yaml                     # HA add-on store metadata
 └── .github/workflows/
     ├── sync-upstream.yaml              # stable channel
     ├── sync-upstream-beta.yaml         # beta channel
-    └── build.yaml                      # builds both via matrix
+    ├── build.yaml                      # builds both via matrix
+    └── tests.yaml                      # runs the tests on every PR
 ```
 
 The build workflow copies `youtube_provider/` into each addon dir before docker build (the in-addon copies are gitignored).
@@ -77,6 +80,14 @@ The build workflow copies `youtube_provider/` into each addon dir before docker 
 ## Updating the YouTube Provider
 
 Edit `youtube_provider/` (at repo root) and push to `main`. The build workflow rebuilds **both** addons.
+
+## Tests
+
+```bash
+uv run --python 3.13 --group test pytest
+```
+
+The tests do not need a Music Assistant server: `tests/conftest.py` puts small stand-ins for the server modules in place. Only `music-assistant-models` is installed for real.
 
 ## Syncing With Upstream giantorth
 

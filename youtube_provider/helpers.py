@@ -14,7 +14,7 @@ from urllib.parse import quote_plus
 
 from music_assistant_models.errors import UnplayableMediaError
 
-from .constants import LIVE_STATUSES, YT_DOMAIN
+from .constants import LIVE_STATUSES, STREAM_CHUNK_SIZE, YT_DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -248,7 +248,12 @@ def extract_playlist_videos(
     return [e for e in info.get("entries", []) if e][:limit]
 
 
-def extract_stream_or_live(yt_dlp: Any, ydl_opts: dict[str, Any], video_id: str) -> dict[str, Any]:
+def extract_stream_or_live(
+    yt_dlp: Any,
+    ydl_opts: dict[str, Any],
+    video_id: str,
+    format_id: str | None = None,
+) -> dict[str, Any]:
     """Extract stream info with retries and multi-format fallback.
 
     Returns a dict with ``is_live`` set to True or False.
@@ -258,11 +263,13 @@ def extract_stream_or_live(yt_dlp: Any, ydl_opts: dict[str, Any], video_id: str)
     :param yt_dlp: The imported yt_dlp module.
     :param ydl_opts: Base yt-dlp options dict.
     :param video_id: YouTube video ID.
+    :param format_id: Kies dit formaat als het er is. Voor een nieuwe URL midden
+        in een stream, die hetzelfde bestand moet serveren als de vorige.
     """
     last_err: Exception | None = None
     for attempt in range(EXTRACT_RETRIES):
         try:
-            return _extract_stream_or_live_once(yt_dlp, ydl_opts, video_id)
+            return _extract_stream_or_live_once(yt_dlp, ydl_opts, video_id, format_id)
         except (UnplayableMediaError, Exception) as err:
             last_err = err
             if attempt < EXTRACT_RETRIES - 1:
@@ -284,7 +291,7 @@ def extract_stream_or_live(yt_dlp: Any, ydl_opts: dict[str, Any], video_id: str)
 
 
 def _extract_stream_or_live_once(
-    yt_dlp: Any, ydl_opts: dict[str, Any], video_id: str
+    yt_dlp: Any, ydl_opts: dict[str, Any], video_id: str, format_id: str | None = None
 ) -> dict[str, Any]:
     """Single attempt at stream extraction with multi-format fallback."""
     opts = {**ydl_opts}
@@ -300,6 +307,12 @@ def _extract_stream_or_live_once(
             return _extract_hls_manifest(info, video_id)
 
         formats = info.get("formats") or []
+
+        # 0. Hetzelfde formaat als de vorige URL, zodat een stream erop verder kan.
+        if format_id:
+            for fmt in formats:
+                if str(fmt.get("format_id")) == str(format_id) and fmt.get("url"):
+                    return {**fmt, "is_live": False}
 
         # 1. Try preferred format IDs in priority order (proven reliable list).
         formats_by_id: dict[int, dict[str, Any]] = {}
@@ -411,8 +424,9 @@ def download_audio_to_path(
         "nopart": True,  # --no-part: write directly in the in-progress folder
         "quiet": ydl_opts.get("quiet", True),
         # googlevideo throttles open-ended requests to ~32 KiB/s; chunked
-        # Range requests download at full speed.
-        "http_chunk_size": 10 * 1024 * 1024,
+        # Range requests download at full speed. Dezelfde maat als de stream:
+        # bij sommige clients geeft googlevideo 403 op stukken van 10 MiB.
+        "http_chunk_size": STREAM_CHUNK_SIZE,
     }
     stream_url = stream_format.get("url")
     watch_url = f"{YT_DOMAIN}/watch?v={video_id}"

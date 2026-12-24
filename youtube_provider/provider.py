@@ -8,6 +8,7 @@ import importlib
 import logging
 import shutil
 import time
+from collections.abc import AsyncGenerator
 from io import StringIO
 from pathlib import Path
 from typing import Any
@@ -48,6 +49,7 @@ from .constants import (
     POT_PLUGIN_REQUIREMENT,
     PREFETCH_AHEAD,
 )
+from .chunked_stream import iter_stream_chunks, stream_encode
 from .file_cache import CachedStreamInfo, FileCache
 from .helpers import (
     download_audio_to_path,
@@ -311,8 +313,10 @@ class YouTubeProvider(MusicProvider):
         Handles both regular videos (HTTP direct URL) and live streams (HLS)
         in a single yt-dlp extraction.
 
-        VOD tracks stream straight from the direct HTTP URL so playback starts
-        without waiting for a full download. When the file cache is enabled the
+        VOD tracks stream from YouTube without waiting for a full download. The
+        provider fetches the bytes itself in bounded chunks (see
+        get_audio_stream), so a stream URL that googlevideo cuts off partway is
+        replaced instead of ending the track. When the file cache is enabled the
         track is also downloaded to disk in the background, so the *next* play of
         this track hits the local cache and starts instantly.
         """
@@ -360,11 +364,26 @@ class YouTubeProvider(MusicProvider):
             audio_format=AudioFormat(
                 content_type=ContentType.try_parse(stream_format.get("audio_ext", "unknown")),
             ),
-            stream_type=StreamType.HTTP,
+            # CUSTOM in plaats van HTTP: ffmpeg opent een URL met één open Range
+            # en stopt als googlevideo die URL halverwege afkapt. Music Assistant
+            # haalt de bytes nu via get_audio_stream op.
+            stream_type=StreamType.CUSTOM,
+            # Niet gebruikt bij CUSTOM, maar handig in logregels.
             path=url,
-            can_seek=True,
+            # False met opzet: Music Assistant spoelt dan door in ffmpeg (decoderen
+            # en weggooien). Starten bij een byte-offset kan niet: de headers van
+            # de WebM/MP4-container staan aan het begin van het bestand.
+            can_seek=False,
             allow_seek=True,
             expiration=expiration,
+            data={
+                "url": url,
+                # Headers van yt-dlp voor dit formaat (User-Agent enz.), bij elk stuk.
+                "headers": dict(stream_format.get("http_headers") or {}),
+                # Om een nieuwe URL voor hetzelfde bestand op te halen.
+                "video_id": item_id,
+                "format_id": stream_format.get("format_id"),
+            },
         )
         if channels := stream_format.get("audio_channels"):
             if str(channels).isdigit():
@@ -372,6 +391,76 @@ class YouTubeProvider(MusicProvider):
         if sample_rate := stream_format.get("asr"):
             stream_details.audio_format.sample_rate = int(sample_rate)
         return stream_details
+
+    async def get_audio_stream(
+        self, streamdetails: StreamDetails, seek_position: int = 0
+    ) -> AsyncGenerator[bytes, None]:
+        """Stream een VOD-track in begrensde Range-stukken (zie chunked_stream.py).
+
+        ``seek_position`` is altijd 0: ``can_seek`` is False, dus Music Assistant
+        spoelt zelf door in ffmpeg.
+        """
+        del seek_position  # altijd 0, zie docstring
+        data = streamdetails.data if isinstance(streamdetails.data, dict) else {}
+        url = str(data.get("url") or streamdetails.path)
+        headers = dict(data.get("headers") or {})
+
+        async def refresh(pos: int, _attempt: int) -> tuple[str, dict[str, str]]:
+            nonlocal url
+            url, new_headers = await self._fresh_stream_url(streamdetails, data, url, pos)
+            return url, new_headers
+
+        async for chunk in iter_stream_chunks(
+            self.mass.http_session,
+            url,
+            headers,
+            refresh,
+            item_id=streamdetails.item_id,
+            logger=self.logger,
+        ):
+            yield chunk
+
+    async def _fresh_stream_url(
+        self,
+        streamdetails: StreamDetails,
+        data: dict[str, Any],
+        stale_url: str,
+        pos: int,
+    ) -> tuple[str, dict[str, str]]:
+        """Haal een nieuwe URL op voor een stream die bij ``pos`` niet meer serveert.
+
+        De stream gaat bij ``pos`` verder op de nieuwe URL. Dat mag alleen als
+        beide URL's hetzelfde bestand serveren (zelfde itag, clen en lmt). Anders
+        volgt een fout: twee verschillende bestanden aan elkaar plakken geeft ruis.
+
+        De nieuwe URL gaat ook terug in ``streamdetails.data``. Bij spoelen begint
+        Music Assistant dezelfde stream opnieuw vanaf byte 0, en dan op de URL die werkt.
+        """
+        video_id = str(data.get("video_id") or streamdetails.item_id)
+        format_id = data.get("format_id")
+        stream_format = await asyncio.to_thread(
+            extract_stream_or_live, self._yt_dlp, self._ydl_opts(), video_id, format_id
+        )
+        url = stream_format.get("url")
+        stale_encode = stream_encode(stale_url)
+        fresh_encode = stream_encode(url)
+        if stream_format.get("is_live") or stale_encode is None or fresh_encode != stale_encode:
+            msg = (
+                f"stream-URL van {video_id} serveert niet meer vanaf byte {pos}, en de nieuwe "
+                f"URL serveert een ander bestand (itag, clen, lmt: {fresh_encode} in plaats "
+                f"van {stale_encode}); verder spelen kan niet"
+            )
+            raise UnplayableMediaError(msg)
+        if wait := seconds_until_available(stream_format):
+            self.logger.debug(
+                "Waiting %.1fs until the new stream URL of %s is available", wait, video_id
+            )
+            await asyncio.sleep(wait)
+        headers = dict(stream_format.get("http_headers") or {})
+        data["url"] = url
+        data["headers"] = headers
+        streamdetails.path = url
+        return url, headers
 
     def _init_file_cache(self) -> FileCache | None:
         """Create a FileCache instance from provider config, or None if disabled."""

@@ -1,0 +1,21 @@
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths:
+      - "youtube_provider/**"
+      - "tests/**"
+      - "pyproject.toml"
+      - ".github/workflows/tests.yaml"
+  workflow_dispatch:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v10.4.0
+      - name: Run tests
+        run: uv run --python 3.13 --group test pytest -q

@@ -11,3 +11,7 @@ music_assistant_youtube/firstchair_tools/
 music_assistant_youtube_beta/firstchair_tools/
 music_assistant_youtube/addon_scripts/
 music_assistant_youtube_beta/addon_scripts/
+
+# Local test environment (uv)
+.venv/
+uv.lock
